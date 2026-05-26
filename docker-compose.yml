@@ -1,0 +1,31 @@
+version: "3.8"
+
+services:
+  # ── Local Blockchain Node ──────────────────────────────────────
+  blockchain:
+    image: node:18-alpine
+    working_dir: /app
+    command: >
+      sh -c "
+        npm install --global hardhat &&
+        npx -y hardhat node --hostname 0.0.0.0 --port 8545
+      "
+    ports:
+      - "8545:8545"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8545 || exit 1"]
+      interval: 3s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+
+  # ── Contract Deployer ──────────────────────────────────────────
+  deployer:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    depends_on:
+      blockchain:
+        condition: service_healthy
+    environment:
+      - RPC_URL=http://blockchain:8545
